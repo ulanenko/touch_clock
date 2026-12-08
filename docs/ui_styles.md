@@ -32,7 +32,7 @@ live content" still holds in spirit: the glass is baked once, not blurred per fr
 | Kit | `ui/kit/ui_skin.*`, `ui/kit/ui_kit.*`, `ui/kit/ui_kit_controls.c`, `ui/kit/ui_kit_text.c`, `ui/kit/ui_kit_dial.c` | design tokens per style, shared components, controls, text, cached dials |
 | Glass | `ui/kit/ui_glass.*` | Liquid Glass: backdrop, bakes, the hook that draws chrome objects as glass |
 | Face chrome | `ui/ui_shell.c`, `ui/ui_face_controls.c`, `ui/ui_face_sheet.c`, `ui/ui_face_themes.c`, `ui/ui_brightness.c`, `ui/ui_face_night.c`; state in `ui/ui_face_chrome_state.h` | controls over the face, theme sheet, quick actions, night overlay |
-| Settings | `ui/ui_settings.c`, `ui/ui_settings_wifi.c`, `ui/ui_settings_night.c`, `ui/ui_settings_other.c`; state in `ui/ui_settings_state.h` | settings home, Wi-Fi, join, night mode, other |
+| Settings | `ui/ui_settings.c`, `ui/ui_settings_wifi.c`, `ui/ui_settings_night.c`, `ui/ui_settings_other.c`, `ui/ui_settings_home.c`, `ui/ui_settings_entry.c`; state in `ui/ui_settings_state.h` | settings home, Wi-Fi, night mode, other, Home Assistant; the text entry screen (join, Home Assistant's fields) |
 | Alarms | `ui/ui_alarms.c`, `ui/ui_alarms_list.c`, `ui/ui_alarms_editor.c`, `ui/ui_alarms_timeset.c`, `ui/ui_alarms_ring.c`; state in `ui/ui_alarms_state.h` | banner, list, alarm settings, editor, ringing |
 
 The core and the areas talk only through `ui/ui_areas.h`. The chrome rules:

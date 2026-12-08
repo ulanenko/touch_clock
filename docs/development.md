@@ -71,6 +71,10 @@ on CI's Linux.
 | `app_settings_storage_test` | settings to and from a fake key-value store, older versions' migrations |
 | `ota_manifest_test` | manifest parsing, https and SHA-256 checks, version order |
 | `localization_test` | runtime statuses (Wi-Fi, updates) in the clock's language |
+| `ha_mqtt_test` | Home Assistant: node id and topics, broker URI and port, the state and discovery JSON, alarm events, command parsing |
+
+`app_actions_test`, `app_controller_core_test` and `app_settings_storage_test` also cover Home Assistant:
+its setting and the commands, their run on the controller's tick with the events, and its NVS keys.
 
 ## Simulator
 
@@ -105,8 +109,11 @@ sim/build/sim sim/scenarios/smoke.txt sim/out
   three alarms, night mode 22:30-07:00 on Matrix, five scanned networks, an update 1.9.0 available.
 - Timings are the host's. To estimate the clock's, use `estimate` and `timecall` (below, and
   [performance_audit.md](performance_audit.md#simulator-cost-model-estimates-without-the-clock)).
-- CI builds it with `-DSIM_ASAN=ON` and runs `smoke`, `settings_screens` and `alarms_orbit`. Each must run
-  to the end and write every `shot`, and no sanitizer report may point outside `managed_components`.
+- CI builds it with `-DSIM_ASAN=ON` and runs `smoke`, `settings_screens`, `alarms_orbit` and
+  `settings_home_assistant`. Each must run to the end and write every `shot`, and no sanitizer report may
+  point outside `managed_components`.
+- Home Assistant has no broker in the simulator: entering one shows it as connected, `set ha_status`
+  shows the other states.
 
 ### Scenario commands
 
@@ -156,6 +163,8 @@ an error naming the line. Simulated time advances in 5 ms steps; each simulated 
 | `time_synced`, `time_sync_manual` | sync state; manual time mode |
 | `ota_available`, `ota_configured`, `ota_progress` | update state; install progress 0-100 |
 | `click_sound` | touch sounds on or off |
+| `ha_enabled` | Home Assistant on (with an example broker and login) or off |
+| `ha_status` | its status: 0 off, 1 no broker, 2 connecting, 3 connected, 4 refused, 5 unreachable |
 
 ### Debug calls
 
@@ -169,7 +178,7 @@ simulator runs them with `call`; the perf tour calls them through `DEBUG_CALL` w
 | Face ([ui_shell.c](../main/ui/ui_shell.c)) | `show_controls`, `hide_controls`, `open_theme`, `close_theme`, `next_theme`, `open_quick`, `close_quick`, `boot_intro` |
 | Liquid Glass timing ([ui_shell.c](../main/ui/ui_shell.c)) | `glass_backdrop` (snapshot and frost), `glass_to_page`, `glass_bake_row` (500x88), `glass_bake_panel` (600x572) |
 | Night and sunrise | `night_overlay` (toggle), `sunrise_preview`, `daybreak_render` |
-| Settings ([ui_settings.c](../main/ui/ui_settings.c)) | `open_settings`, `open_wifi`, `open_night`, `open_other`, `settings_back`, `close_settings`, `settings_scroll` (300 px), `settings_scroll_end`, `join_dialog`, `join_type`, `timezone_picker`, `manual_time`, `night_schedule`, `night_face_picker`, `night_brightness`, `sunrise_options`, `language_picker`, `style_picker`, `about` |
+| Settings ([ui_settings.c](../main/ui/ui_settings.c)) | `open_settings`, `open_wifi`, `open_night`, `open_other`, `settings_back`, `close_settings`, `settings_scroll` (300 px), `settings_scroll_end`, `join_dialog`, `join_type`, `timezone_picker`, `manual_time`, `night_schedule`, `night_face_picker`, `night_brightness`, `sunrise_options`, `language_picker`, `style_picker`, `about`, `home_assistant`, `home_assistant_broker`, `home_assistant_password` |
 | Alarms ([ui_alarms.c](../main/ui/ui_alarms.c)) | `open_alarms`, `close_alarms`, `open_alarm_editor`, `alarm_editor_details`, `new_alarm`, `new_alarm_details`, `close_alarm_editor`, `alarm_settings`, `alarms_scroll_end`, `alarm_swipe_delete`, `ringing`, `ringing_math`, `ringing_off`, `banner_feedback`, `alarm_sound_next`, `alarm_test_stop` |
 | Kit ([ui_kit_specimen.c](../main/ui/kit/ui_kit_specimen.c)) | `kit_specimen`, then `kit_specimen_2` ... `kit_specimen_7`, `kit_specimen_scroll`, `kit_specimen_close` |
 | Core | `ui_refresh` |
@@ -243,6 +252,8 @@ hand results back under a mutex.
 | `wifi_scan` (4 KB, priority 4) | [main/wifi_time.c](../main/wifi_time.c) | one scan, then exits |
 | `ota_check` (stack in PSRAM) / `ota_install` (internal RAM), priority 4 | [main/ota_update.c](../main/ota_update.c) | one manifest check or one install, then exits |
 | `clock_telemetry` (8 KB) | [main/telemetry_update.c](../main/telemetry_update.c) | one heartbeat, then exits |
+| `ha_mqtt` (6 KB, stack in PSRAM, priority 3) | [main/home_assistant.c](../main/home_assistant.c) | Home Assistant: starts, stops and restarts the MQTT client when its settings change; publishes the discovery, availability, state and alarm events. Waits on a notification or 1 s |
+| `mqtt_task` (5 KB, 8 KB with TLS; internal RAM) | esp-mqtt, started by [main/home_assistant.c](../main/home_assistant.c) | only while Home Assistant is on: the connection, and the event handler (status, commands into a queue) |
 | `alarm_audio` (5 KB, priority 4) | [main/alarm_audio.c](../main/alarm_audio.c) | owns the codec; plays what its command queue asks |
 | `alarm_tones` (4 KB, lowest priority) | [main/alarm_audio.c](../main/alarm_audio.c) | renders the synthesised alarm sounds 20 s after boot |
 | system event loop, network stack | ESP-IDF | Wi-Fi and IP events, the SNTP sync callback ([main/wifi_time.c](../main/wifi_time.c)) |
@@ -253,8 +264,11 @@ Locks:
 - **`bsp_display_lock()`** (the LVGL adapter's lock) guards LVGL. Code on the LVGL task already holds it.
   Anything else must take it before touching LVGL. Today only `app_controller_start` does, to build the UI
   and create the tick timer.
-- **Module mutexes:** `s_wifi.lock`, `s_ota.lock`, `s_telemetry.lock` and `s_tone_lock` guard each module's
-  state between its task, its event callbacks and the LVGL task. The audio task is fed through a queue.
+- **Module mutexes:** `s_wifi.lock`, `s_ota.lock`, `s_telemetry.lock`, `s_ha.lock` and `s_tone_lock` guard
+  each module's state between its task, its event callbacks and the LVGL task. The audio task is fed
+  through a queue; Home Assistant's commands come back through one (eight deep), which the controller's
+  tick empties, four at most a tick, into the app actions. esp-mqtt holds its own lock through a connect
+  (up to 10 s), so it is only ever called from `ha_mqtt`, never from the LVGL task.
 - `glass_bake` is handed work with two binary semaphores.
 
 The rule between the UI and the rest: the UI never calls a service or reads a module's state. Once a tick,

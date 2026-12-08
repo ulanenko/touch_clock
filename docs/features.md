@@ -34,6 +34,14 @@ here for a while so the history of the list is clear.
   (`on_ui_click_feedback`, `on_boot_chime` in
   [main/app_controller.c](../main/app_controller.c)).
 
+## Home Automation
+
+- **Done:** Home Assistant over MQTT with discovery, off by default: Settings › Other › Home Assistant
+  ([main/home_assistant.c](../main/home_assistant.c), [main/domain/ha_mqtt.c](../main/domain/ha_mqtt.c),
+  setup in [operations.md](operations.md#home-assistant)).
+- Possible next: an alarm's time and switch as entities; the sunrise and night mode as switches; a
+  `.local` broker name through mDNS; a CA of one's own for `mqtts://`.
+
 ## Localization
 
 Shipped: English, Polish, Ukrainian, Russian, Dutch

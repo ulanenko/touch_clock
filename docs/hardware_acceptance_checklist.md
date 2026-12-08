@@ -133,6 +133,28 @@ Use a test manifest ([ota_releases.md](ota_releases.md)), never a private build.
       first).
 - [ ] An image already kept that later loses Wi-Fi keeps running; it does not reboot.
 
+## Home Assistant
+
+Setup: [operations.md](operations.md#home-assistant). A broker and a Home Assistant user for the clock.
+
+- [ ] Off by default: no `home_assistant` connection lines on the serial log, Other shows "Off".
+- [ ] Broker, port, username and password entered on the clock; Enabled on: "Connecting…", then
+      "Connected"; the device "Orbion clock" appears in Home Assistant with its entities.
+- [ ] A wrong password shows "Broker refused login"; a wrong address "Can't reach broker". Neither slows
+      the clock (face swipes, sheets, an alarm rings on time).
+- [ ] Next alarm, Alarm ringing and Sunrise follow the clock; the Alarm event fires on ringing, snoozed,
+      stopped (on the clock, by Home Assistant, and after 10 minutes unanswered) and skipped.
+- [ ] Snooze, Stop alarm and Skip next alarm from Home Assistant act as on the clock; Snooze does nothing
+      while nothing rings.
+- [ ] Brightness from Home Assistant moves the quick sheet's slider (day; and at night, tonight's level);
+      Face changes the face.
+- [ ] Broker stopped: the clock carries on ("Can't reach broker"); broker back: it reconnects within about
+      10 s and the entities return. Clock unplugged: its entities go unavailable within about 90 s (the
+      last will).
+- [ ] Home Assistant restarted: the entities come back without restarting the clock.
+- [ ] Switched off: the entities show unavailable at once. All of it survives a restart.
+- [ ] Serial log: "Stack left: ha_mqtt ..." after the first connection; the password never appears.
+
 ## Persistence and power
 
 - [ ] All settings and alarms survive a power cycle and Settings › Other › Restart.
