@@ -34,6 +34,7 @@ void request_set_manual_time(clock_ui_context_t *ctx,
                              uint8_t minute);
 void request_save_wifi_credentials(clock_ui_context_t *ctx, const char *ssid, const char *password);
 void request_ota_check(clock_ui_context_t *ctx);
+void request_set_home_assistant(clock_ui_context_t *ctx, const home_assistant_settings_t *config);
 void request_ota_install(clock_ui_context_t *ctx);
 void request_ui_click_feedback(clock_ui_context_t *ctx);
 void request_set_ui_click_sound_enabled(clock_ui_context_t *ctx, bool enabled);

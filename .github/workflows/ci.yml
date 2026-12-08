@@ -41,7 +41,7 @@ jobs:
           cmake -S sim -B /tmp/sim -DSIM_ASAN=ON \
             -DLVGL_DIR="$PWD/managed_components/lvgl__lvgl" -DSDKCONFIG="$PWD/sdkconfig"
           cmake --build /tmp/sim -j"$(nproc)"
-          for scenario in smoke settings_screens alarms_orbit; do
+          for scenario in smoke settings_screens alarms_orbit settings_home_assistant; do
             expected=$(grep -c '^shot ' "sim/scenarios/$scenario.txt")
             mkdir -p "/tmp/shots/$scenario"
             /tmp/sim/sim "sim/scenarios/$scenario.txt" "/tmp/shots/$scenario" > "/tmp/$scenario.log" 2>&1 \

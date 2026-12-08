@@ -27,6 +27,7 @@ typedef enum {
     UI_ST_SUNRISE,      /* Night */
     UI_ST_LANGUAGE,     /* Other */
     UI_ST_STYLE,        /* Other */
+    UI_ST_HOME_ASSISTANT, /* Other */
     UI_ST_PAGE_COUNT,
 } ui_st_page_t;
 
@@ -47,7 +48,7 @@ typedef struct {
     bool image;
 } ui_st_dim_t;
 
-/* The text entry screen (ui_settings_entry.c): Join network. */
+/* The text entry screen (ui_settings_entry.c): Join network, the Home Assistant fields. */
 typedef struct {
     lv_obj_t *root;
     lv_obj_t *title;
@@ -208,4 +209,14 @@ typedef struct {
     ui_st_item_t lang_item[CLOCK_LANGUAGE_COUNT];
     lv_obj_t *style_check[CLOCK_UI_STYLE_COUNT];
     ui_st_item_t style_item[CLOCK_UI_STYLE_COUNT];
+    lv_obj_t *other_ha_value;
+
+    /* Home Assistant (ui_settings_home.c). */
+    lv_obj_t *ha_switch;
+    lv_obj_t *ha_status;
+    lv_obj_t *ha_value[4]; /* broker, port, username, password */
+    ui_st_item_t ha_item[4];
+    st_entry_t ha_entry;
+    bool ha_entry_open;
+    uint8_t ha_editing; /* which of the four the entry edits */
 } clock_ui_settings_state_t;

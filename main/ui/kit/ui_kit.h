@@ -349,6 +349,9 @@ lv_obj_t *kit_roller(lv_obj_t *parent, const char *options, uint32_t visible_row
  * Two rollers that share one window turn off their inner marks. No effect elsewhere. */
 void kit_roller_set_marks(lv_obj_t *roller, bool left, bool right);
 
+/* A keyboard mode for host names and IP addresses: digits, with the dot as the wide key. */
+#define KIT_KEYBOARD_MODE_ADDRESS LV_KEYBOARD_MODE_USER_1
+
 /* Styles an lv_keyboard for the skin (keys, special keys, pressed state). */
 void kit_style_keyboard(lv_obj_t *keyboard);
 /* Styles an lv_textarea as an input field. */

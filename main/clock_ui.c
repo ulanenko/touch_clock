@@ -248,6 +248,13 @@ void request_save_wifi_credentials(clock_ui_context_t *ctx, const char *ssid, co
     }
 }
 
+void request_set_home_assistant(clock_ui_context_t *ctx, const home_assistant_settings_t *config)
+{
+    if (ctx->callbacks.on_set_home_assistant != NULL) {
+        ctx->callbacks.on_set_home_assistant(ctx->user_ctx, config);
+    }
+}
+
 void request_ota_check(clock_ui_context_t *ctx)
 {
     if (ctx->callbacks.on_ota_check_requested != NULL) {

@@ -155,6 +155,16 @@ static void cb_wifi_save(void *u, const char *ssid, const char *pw)
     mark_refresh();
 }
 static void cb_noop(void *u) { (void)u; }
+/* Home Assistant: no broker here; it shows as connected once one is entered. */
+static void cb_home_assistant(void *u, const home_assistant_settings_t *config)
+{
+    (void)u;
+    s_settings.home_assistant = *config;
+    s_runtime.home_assistant_status = !config->enabled         ? HOME_ASSISTANT_STATUS_OFF
+                                      : config->host[0] == '\0' ? HOME_ASSISTANT_STATUS_NO_BROKER
+                                                                : HOME_ASSISTANT_STATUS_CONNECTED;
+    mark_refresh();
+}
 static void cb_click_sound(void *u, bool e) { (void)u; s_settings.ui_click_sound_enabled = e; mark_refresh(); }
 static void cb_click_volume(void *u, uint8_t v) { (void)u; s_settings.ui_click_volume = v; mark_refresh(); }
 static void cb_language(void *u, clock_language_t l) { (void)u; s_settings.language = (uint8_t)l; mark_refresh(); }
@@ -255,6 +265,7 @@ static const clock_ui_callbacks_t s_callbacks = {
     .on_alarm_test_stop_requested = cb_alarm_test_stop,
     .on_next_alarm_cancel_requested = cb_noop,
     .on_next_alarm_cancel_undo_requested = cb_noop,
+    .on_set_home_assistant = cb_home_assistant,
 };
 
 static int s_year = 2026;
@@ -498,6 +509,17 @@ static bool apply_set(const char *key, const char *value)
         s_runtime.time_synced = v != 0;
     } else if (strcmp(key, "click_sound") == 0) {
         s_settings.ui_click_sound_enabled = v != 0;
+    } else if (strcmp(key, "ha_enabled") == 0) {
+        /* On with an example broker and login, or off. */
+        s_settings.home_assistant.enabled = v != 0;
+        if (v != 0) {
+            snprintf(s_settings.home_assistant.host, sizeof(s_settings.home_assistant.host), "homeassistant.local");
+            snprintf(s_settings.home_assistant.username, sizeof(s_settings.home_assistant.username), "orbion");
+            snprintf(s_settings.home_assistant.password, sizeof(s_settings.home_assistant.password), "example");
+        }
+        s_runtime.home_assistant_status = v != 0 ? HOME_ASSISTANT_STATUS_CONNECTED : HOME_ASSISTANT_STATUS_OFF;
+    } else if (strcmp(key, "ha_status") == 0) {
+        s_runtime.home_assistant_status = (uint8_t)v;
     } else if (strcmp(key, "alarm_test") == 0) {
         s_runtime.alarm_test_active = v != 0;
     } else if (strcmp(key, "sunrise_active") == 0) {

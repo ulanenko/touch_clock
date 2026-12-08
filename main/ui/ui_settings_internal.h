@@ -7,7 +7,8 @@
  *   ui_settings_wifi.c   Wi-Fi page, join network, time zone and manual time pages
  *   ui_settings_night.c  Night mode page, schedule editor, night face picker
  *   ui_settings_other.c  Other page, language and interface style pickers
- *   ui_settings_entry.c  the text entry screen (Join network)
+ *   ui_settings_home.c   Home Assistant page (under Other)
+ *   ui_settings_entry.c  the text entry screen (Join network, Home Assistant's fields)
  */
 
 #include "ui/clock_ui_private.h"
@@ -130,3 +131,11 @@ void st_language_sync(clock_ui_context_t *ctx);
 void st_style_build(clock_ui_context_t *ctx);
 void st_style_sync(clock_ui_context_t *ctx);
 lv_obj_t *st_other_about_anchor(clock_ui_context_t *ctx);
+/* The status of the Home Assistant connection, in words. */
+const char *st_home_assistant_status_text(clock_ui_context_t *ctx);
+
+/* Home Assistant (ui_settings_home.c). */
+void st_home_build(clock_ui_context_t *ctx);
+void st_home_sync(clock_ui_context_t *ctx, bool force);
+void st_home_entry_open(clock_ui_context_t *ctx, uint8_t field);
+void st_home_entry_close(clock_ui_context_t *ctx);

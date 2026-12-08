@@ -782,6 +782,13 @@ static const char *const kb_special[] = {
     " ", "-", "/", ":", ";", "(", ")", "&", "@", "\"", " ", "\n",
     " ", "#", "+", "=", "%", "?", "!", "*", "'", KB_BKSP, " ", "\n",
     " ", "abc", "_", " ", "$", " ", ""};
+/* KIT_KEYBOARD_MODE_ADDRESS: the special keys with the dot as the wide key, for host names and
+ * IP addresses ("-" and "_" beside it; "$" takes the place of "-"). */
+static const char *const kb_address[] = {
+    "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "\n",
+    " ", "$", "/", ":", ";", "(", ")", "&", "@", "\"", " ", "\n",
+    " ", "#", "+", "=", "%", "?", "!", "*", "'", KB_BKSP, " ", "\n",
+    " ", "abc", "-", ".", "_", " ", ""};
 static const lv_buttonmatrix_ctrl_t kb_ctrl[] = {
     4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
     KB_HIDDEN | 2, 4, 4, 4, 4, 4, 4, 4, 4, 4, KB_HIDDEN | 2,
@@ -863,6 +870,7 @@ void kit_style_keyboard(lv_obj_t *keyboard)
     lv_keyboard_set_map(keyboard, LV_KEYBOARD_MODE_TEXT_UPPER, kb_upper, kb_ctrl);
     lv_keyboard_set_map(keyboard, LV_KEYBOARD_MODE_SPECIAL, kb_special, kb_ctrl_special);
     lv_keyboard_set_map(keyboard, LV_KEYBOARD_MODE_NUMBER, kb_number, kb_ctrl_number);
+    lv_keyboard_set_map(keyboard, KIT_KEYBOARD_MODE_ADDRESS, kb_address, kb_ctrl_special);
     lv_keyboard_set_mode(keyboard, lv_keyboard_get_mode(keyboard));
     lv_keyboard_set_popovers(keyboard, false);
 
