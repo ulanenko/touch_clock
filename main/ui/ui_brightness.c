@@ -57,13 +57,7 @@ static quick_layout_t quick_layout(void)
 
 static uint8_t target_hw(const clock_ui_context_t *ctx)
 {
-    if (ctx->runtime != NULL && ctx->runtime->in_night_mode) {
-        if (ctx->runtime->night_brightness_override_active) {
-            return ctx->runtime->night_brightness_override;
-        }
-        return ctx->settings->night_mode.brightness;
-    }
-    return ctx->settings->base_brightness;
+    return brightness_policy_slider_hw(ctx->runtime, ctx->settings);
 }
 
 static void set_value_text(clock_ui_context_t *ctx, int32_t percent)

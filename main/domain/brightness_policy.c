@@ -90,6 +90,14 @@ uint8_t brightness_policy_get_target(const app_runtime_state_t *runtime,
     return settings->base_brightness;
 }
 
+uint8_t brightness_policy_slider_hw(const app_runtime_state_t *runtime, const app_settings_t *settings)
+{
+    if (runtime != NULL && runtime->in_night_mode) {
+        return get_night_mode_brightness(runtime, settings);
+    }
+    return settings->base_brightness;
+}
+
 uint8_t brightness_policy_ui_to_hw(uint8_t ui_percent)
 {
     int clamped = clamp_brightness_ui(ui_percent);
