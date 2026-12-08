@@ -5,6 +5,7 @@
 #include <time.h>
 
 #include "domain/app_settings_types.h"
+#include "domain/ha_mqtt.h"
 
 typedef struct {
     app_settings_t settings;
@@ -40,6 +41,12 @@ typedef struct {
     bool wifi_available;
     bool ota_available;
     bool telemetry_available;
+    bool home_assistant_available;
+    /* Alarms skipped (cancel-next) so far, wrapping: Home Assistant's "skipped" event. */
+    uint8_t alarm_skips;
+    /* The alarm as Home Assistant last saw it, for its events. */
+    ha_mqtt_alarm_view_t home_assistant_view;
+    bool home_assistant_view_known;
     bool settings_dirty;
     bool brightness_fade_active;
     bool temporary_brightness_floor_active;

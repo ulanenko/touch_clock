@@ -452,6 +452,50 @@ static void reconcile_settings_side_effects(app_controller_core_t *core, time_t 
         brightness_policy_get_target(&core->state.runtime, &core->state.settings, now);
 }
 
+/* Home Assistant's commands, taken on this thread and run as the clock's own controls are. A
+ * few at most a tick: a flood from the broker must not hold the UI up. */
+static void run_home_assistant_commands(app_controller_core_t *core, time_t now)
+{
+    const home_assistant_service_t *ha = core->config.home_assistant_service;
+    ha_mqtt_command_t command;
+
+    if (ha == NULL || !core->state.home_assistant_available || ha->take_command == NULL) {
+        return;
+    }
+    for (int i = 0; i < 4 && ha->take_command(&command); i++) {
+        app_action_result_t result = app_action_home_assistant_command(&core->state, &command, now);
+
+        app_controller_core_apply_action_result(core, &result, now);
+    }
+}
+
+/* The clock's state and what its alarm did since the last tick, to Home Assistant. */
+static void report_to_home_assistant(app_controller_core_t *core, time_t now)
+{
+    const home_assistant_service_t *ha = core->config.home_assistant_service;
+    ha_mqtt_alarm_view_t view = {
+        .ringing = core->state.runtime.alarm_ringing,
+        .snoozed = core->state.runtime.snooze_active,
+        .skips = core->state.alarm_skips,
+    };
+    uint32_t events = 0;
+
+    if (ha == NULL || !core->state.home_assistant_available) {
+        return;
+    }
+    if (core->state.home_assistant_view_known) {
+        events = ha_mqtt_alarm_events(&core->state.home_assistant_view, &view);
+    }
+    core->state.home_assistant_view = view;
+    core->state.home_assistant_view_known = true;
+    if (ha->tick != NULL) {
+        ha->tick(&core->state.runtime, &core->state.settings, events, now);
+    }
+    if (ha->snapshot != NULL) {
+        ha->snapshot(&core->state.runtime);
+    }
+}
+
 void app_controller_core_init(app_controller_core_t *core, const app_controller_core_config_t *config)
 {
     memset(core, 0, sizeof(*core));
@@ -524,6 +568,10 @@ int app_controller_core_bootstrap(app_controller_core_t *core, time_t fallback_b
     if (core->config.telemetry_service != NULL) {
         core->state.telemetry_available = core->config.telemetry_service->init == NULL ||
                                           core->config.telemetry_service->init() == 0;
+    }
+    if (core->config.home_assistant_service != NULL) {
+        core->state.home_assistant_available = core->config.home_assistant_service->init == NULL ||
+                                               core->config.home_assistant_service->init() == 0;
     }
 
     return 0;
@@ -665,6 +713,7 @@ time_t app_controller_core_tick(app_controller_core_t *core)
         core->config.ota_service->snapshot(&core->state.runtime);
     }
     maybe_request_periodic_ota_check(core);
+    run_home_assistant_commands(core, now);
     /* Even when the update service did not start: a new image left unconfirmed would be rolled
      * back at the next reboot. */
     if (core->state.image_confirm_ms != 0 && monotonic_ms(core) >= core->state.image_confirm_ms &&
@@ -696,6 +745,7 @@ time_t app_controller_core_tick(app_controller_core_t *core)
     }
 
     apply_runtime_brightness(core);
+    report_to_home_assistant(core, now);
     maybe_save_settings(core, false);
     return now;
 }

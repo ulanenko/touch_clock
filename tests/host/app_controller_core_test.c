@@ -61,6 +61,15 @@ typedef struct {
     int permille_calls;
     int sunrise_chime_calls;
     uint8_t sunrise_chime_volume;
+    int ha_init_calls;
+    int ha_init_result;
+    int ha_tick_calls;
+    uint32_t ha_events;
+    bool ha_last_enabled;
+    ha_mqtt_command_t ha_queue[8];
+    int ha_queue_len;
+    int ha_queue_next;
+    uint8_t ha_status;
 } fake_env_t;
 
 static fake_env_t *g_env;
@@ -250,6 +259,35 @@ static void fake_telemetry_tick(const app_runtime_state_t *runtime, const app_se
     g_env->telemetry_tick_calls += 1;
 }
 
+static int fake_ha_init(void)
+{
+    g_env->ha_init_calls += 1;
+    return g_env->ha_init_result;
+}
+
+static void fake_ha_tick(const app_runtime_state_t *runtime, const app_settings_t *settings, uint32_t events, time_t now)
+{
+    (void)runtime;
+    (void)now;
+    g_env->ha_tick_calls += 1;
+    g_env->ha_events |= events;
+    g_env->ha_last_enabled = settings->home_assistant.enabled;
+}
+
+static bool fake_ha_take_command(ha_mqtt_command_t *command)
+{
+    if (g_env->ha_queue_next >= g_env->ha_queue_len) {
+        return false;
+    }
+    *command = g_env->ha_queue[g_env->ha_queue_next++];
+    return true;
+}
+
+static void fake_ha_snapshot(app_runtime_state_t *runtime)
+{
+    runtime->home_assistant_status = g_env->ha_status;
+}
+
 static int fake_display_set_brightness(uint8_t hw_percent)
 {
     g_env->display_set_calls += 1;
@@ -345,6 +383,13 @@ static const telemetry_service_t s_telemetry_service = {
     .tick = fake_telemetry_tick,
 };
 
+static const home_assistant_service_t s_home_assistant_service = {
+    .init = fake_ha_init,
+    .tick = fake_ha_tick,
+    .take_command = fake_ha_take_command,
+    .snapshot = fake_ha_snapshot,
+};
+
 static const settings_store_t s_settings_store = {
     .load = fake_settings_load,
     .save = fake_settings_save,
@@ -360,6 +405,7 @@ static app_controller_core_t make_core(fake_env_t *env)
         .display_service = &s_display_service,
         .ota_service = &s_ota_service,
         .telemetry_service = &s_telemetry_service,
+        .home_assistant_service = &s_home_assistant_service,
         .settings_store = &s_settings_store,
         .monotonic_ms = fake_monotonic_ms,
         .monotonic_ctx = NULL,
@@ -895,6 +941,97 @@ static int test_boot_survives_failed_settings_load(void)
 /* A new firmware image is kept once the clock has run a minute, not at boot: a crash in its
  * first minute rolls it back. Even with the update service down, or it would be rolled back
  * at the next reboot. */
+/* Home Assistant's commands run on the controller's tick as the clock's own controls do, a few
+ * a tick; what the alarm did reaches it as events; a service that fails to start is left out. */
+static int test_home_assistant_commands_and_events(void)
+{
+    fake_env_t env = {0};
+    app_controller_core_t core;
+
+    settings_policy_set_defaults(&env.stored_settings);
+    env.stored_settings.home_assistant.enabled = true;
+    env.stored_settings.alarms[0].enabled = true;
+    env.stored_settings.alarms[0].hour = 7;
+    env.stored_settings.alarms[0].minute = 0;
+    env.stored_settings.alarms[0].repeat_mode = ALARM_REPEAT_WEEKLY;
+    env.stored_settings.alarms[0].days_mask = 0x7F;
+    env.now = make_utc_time(2026, 3, 12, 6, 59, 58);
+    env.ha_status = HOME_ASSISTANT_STATUS_CONNECTED;
+    env.wifi_init_result = -1; /* the fake Wi-Fi's snapshot replaces the whole runtime state */
+    core = make_core(&env);
+    EXPECT_EQ_INT(0, app_controller_core_bootstrap(&core, env.now));
+    EXPECT_EQ_INT(1, env.ha_init_calls);
+
+    app_controller_core_tick(&core);
+    EXPECT_EQ_INT(1, env.ha_tick_calls);
+    EXPECT_TRUE(env.ha_last_enabled);
+    EXPECT_EQ_INT(0, env.ha_events);
+    EXPECT_EQ_INT(HOME_ASSISTANT_STATUS_CONNECTED, core.state.runtime.home_assistant_status);
+
+    env.now = make_utc_time(2026, 3, 12, 7, 0, 0);
+    app_controller_core_tick(&core);
+    EXPECT_TRUE(core.state.runtime.alarm_ringing);
+    EXPECT_EQ_INT(HA_MQTT_EVENT_RINGING, env.ha_events);
+    EXPECT_EQ_INT(1, env.audio_start_alarm_calls);
+
+    /* Snooze from Home Assistant: the alarm stops sounding on that tick. */
+    env.ha_events = 0;
+    env.ha_queue[env.ha_queue_len++] = (ha_mqtt_command_t) {.type = HA_MQTT_COMMAND_SNOOZE};
+    env.now += 1;
+    app_controller_core_tick(&core);
+    EXPECT_FALSE(core.state.runtime.alarm_ringing);
+    EXPECT_TRUE(core.state.runtime.snooze_active);
+    EXPECT_FALSE(env.alarm_active);
+    EXPECT_EQ_INT(HA_MQTT_EVENT_SNOOZED, env.ha_events);
+
+    /* Six brightness commands at once: four this tick, the rest the next. */
+    env.ha_events = 0;
+    for (int i = 0; i < 6; i++) {
+        env.ha_queue[env.ha_queue_len++] =
+            (ha_mqtt_command_t) {.type = HA_MQTT_COMMAND_BRIGHTNESS, .value = (uint8_t)(10 * (i + 1))};
+    }
+    env.now += 1;
+    app_controller_core_tick(&core);
+    EXPECT_EQ_INT(brightness_policy_ui_to_hw(40), core.state.settings.base_brightness);
+    EXPECT_TRUE(core.state.settings_dirty);
+    env.now += 1;
+    app_controller_core_tick(&core);
+    EXPECT_EQ_INT(brightness_policy_ui_to_hw(60), core.state.settings.base_brightness);
+    EXPECT_EQ_INT(0, env.ha_events);
+
+    /* Stop calls the snooze off. */
+    env.ha_queue[env.ha_queue_len++] = (ha_mqtt_command_t) {.type = HA_MQTT_COMMAND_STOP_ALARM};
+    env.now += 1;
+    app_controller_core_tick(&core);
+    EXPECT_FALSE(core.state.runtime.snooze_active);
+    EXPECT_EQ_INT(HA_MQTT_EVENT_STOPPED, env.ha_events);
+
+    /* Skipped from the clock's own banner reaches Home Assistant too. */
+    {
+        app_action_result_t result = app_action_cancel_next_alarm(&core.state, env.now);
+
+        env.ha_events = 0;
+        app_controller_core_apply_action_result(&core, &result, env.now);
+        env.now += 1;
+        app_controller_core_tick(&core);
+        EXPECT_EQ_INT(HA_MQTT_EVENT_SKIPPED, env.ha_events);
+    }
+
+    /* A service that does not start is never ticked. */
+    memset(&env, 0, sizeof(env));
+    settings_policy_set_defaults(&env.stored_settings);
+    env.ha_init_result = -1;
+    env.now = make_utc_time(2026, 3, 12, 6, 0, 0);
+    core = make_core(&env);
+    EXPECT_EQ_INT(0, app_controller_core_bootstrap(&core, env.now));
+    env.ha_queue[env.ha_queue_len++] = (ha_mqtt_command_t) {.type = HA_MQTT_COMMAND_BRIGHTNESS, .value = 90};
+    app_controller_core_tick(&core);
+    EXPECT_EQ_INT(0, env.ha_tick_calls);
+    EXPECT_EQ_INT(0, env.ha_queue_next);
+    EXPECT_EQ_INT(HOME_ASSISTANT_STATUS_OFF, core.state.runtime.home_assistant_status);
+    return 0;
+}
+
 static int test_new_image_kept_after_a_minute(void)
 {
     fake_env_t env = {0};
@@ -928,6 +1065,11 @@ int main(void)
     test_use_utc();
 
     status = test_boot_survives_failed_network_services();
+    if (status != 0) {
+        return status;
+    }
+
+    status = test_home_assistant_commands_and_events();
     if (status != 0) {
         return status;
     }

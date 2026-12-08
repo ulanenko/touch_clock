@@ -173,6 +173,115 @@ static int test_night_now_overrides_the_schedule(void)
     return 0;
 }
 
+static int test_home_assistant_settings(void)
+{
+    app_state_t state = make_state();
+    home_assistant_settings_t config = state.settings.home_assistant;
+    app_action_result_t result;
+
+    EXPECT_FALSE(config.enabled);
+    config.enabled = true;
+    result = app_action_set_home_assistant(&state, &config);
+    EXPECT_TRUE(app_action_has_effect(&result, APP_EFFECT_SETTINGS_CHANGED));
+    EXPECT_TRUE(app_action_has_effect(&result, APP_EFFECT_UI_REFRESH));
+    EXPECT_EQ_INT(HOME_ASSISTANT_STATUS_NO_BROKER, state.runtime.home_assistant_status);
+
+    snprintf(config.host, sizeof(config.host), "192.0.2.10");
+    config.port = 0;
+    result = app_action_set_home_assistant(&state, &config);
+    EXPECT_EQ_INT(HOME_ASSISTANT_DEFAULT_PORT, state.settings.home_assistant.port);
+    EXPECT_STR_EQ("192.0.2.10", state.settings.home_assistant.host);
+    EXPECT_EQ_INT(HOME_ASSISTANT_STATUS_CONNECTING, state.runtime.home_assistant_status);
+
+    /* The same again changes nothing (no save, no reconnect). */
+    config = state.settings.home_assistant;
+    result = app_action_set_home_assistant(&state, &config);
+    EXPECT_EQ_INT(0, result.effects);
+
+    config.enabled = false;
+    result = app_action_set_home_assistant(&state, &config);
+    EXPECT_TRUE(app_action_has_effect(&result, APP_EFFECT_SETTINGS_CHANGED));
+    EXPECT_EQ_INT(HOME_ASSISTANT_STATUS_OFF, state.runtime.home_assistant_status);
+    EXPECT_STR_EQ("192.0.2.10", state.settings.home_assistant.host); /* kept for next time */
+    return 0;
+}
+
+static int test_home_assistant_commands(void)
+{
+    app_state_t state = make_state();
+    app_action_result_t result;
+    ha_mqtt_command_t command = {0};
+    time_t now = make_utc_time(2026, 3, 12, 7, 0, 0);
+
+    state.settings.alarms[0].enabled = true;
+    state.settings.alarms[0].hour = 8;
+    state.settings.alarms[0].minute = 30;
+    state.settings.alarms[0].repeat_mode = ALARM_REPEAT_WEEKLY;
+    state.settings.alarms[0].days_mask = 0x7F;
+    alarm_scheduler_tick(&state.runtime, &state.settings, now);
+
+    /* Snooze and stop do nothing while nothing rings. */
+    command.type = HA_MQTT_COMMAND_SNOOZE;
+    result = app_action_home_assistant_command(&state, &command, now);
+    EXPECT_EQ_INT(0, result.effects);
+    EXPECT_FALSE(state.runtime.snooze_active);
+    command.type = HA_MQTT_COMMAND_STOP_ALARM;
+    result = app_action_home_assistant_command(&state, &command, now);
+    EXPECT_EQ_INT(0, result.effects);
+
+    /* Ringing: snooze, then stop the snooze. */
+    state.runtime.alarm_ringing = true;
+    command.type = HA_MQTT_COMMAND_SNOOZE;
+    result = app_action_home_assistant_command(&state, &command, now);
+    EXPECT_TRUE(app_action_has_effect(&result, APP_EFFECT_AUDIO_RECONCILE));
+    EXPECT_FALSE(state.runtime.alarm_ringing);
+    EXPECT_TRUE(state.runtime.snooze_active);
+    command.type = HA_MQTT_COMMAND_STOP_ALARM;
+    result = app_action_home_assistant_command(&state, &command, now);
+    EXPECT_TRUE(app_action_has_effect(&result, APP_EFFECT_AUDIO_RECONCILE));
+    EXPECT_FALSE(state.runtime.snooze_active);
+
+    /* Skip next: the banner's cancel, counted for the "skipped" event. */
+    EXPECT_EQ_INT(0, state.alarm_skips);
+    command.type = HA_MQTT_COMMAND_SKIP_NEXT_ALARM;
+    result = app_action_home_assistant_command(&state, &command, now);
+    EXPECT_TRUE(app_action_has_effect(&result, APP_EFFECT_SETTINGS_CHANGED));
+    EXPECT_EQ_INT(1, state.alarm_skips);
+    EXPECT_EQ_INT(0, state.settings.skipped_alarm_index);
+
+    /* Brightness: the day level by day, tonight's override at night. */
+    command.type = HA_MQTT_COMMAND_BRIGHTNESS;
+    command.value = 40;
+    result = app_action_home_assistant_command(&state, &command, now);
+    EXPECT_TRUE(app_action_has_effect(&result, APP_EFFECT_BRIGHTNESS_APPLY));
+    EXPECT_EQ_INT(brightness_policy_ui_to_hw(40), state.settings.base_brightness);
+    state.settings.night_mode.enabled = true;
+    state.settings.night_mode.start_hour = 6;
+    state.settings.night_mode.end_hour = 8;
+    alarm_scheduler_tick(&state.runtime, &state.settings, now);
+    EXPECT_TRUE(state.runtime.in_night_mode);
+    command.value = 5;
+    result = app_action_home_assistant_command(&state, &command, now);
+    EXPECT_EQ_INT(brightness_policy_ui_to_hw(40), state.settings.base_brightness);
+    EXPECT_TRUE(state.runtime.night_brightness_override_active);
+    EXPECT_EQ_INT(brightness_policy_ui_to_hw(5), state.runtime.night_brightness_override);
+
+    /* Face: an enabled one only. */
+    command.type = HA_MQTT_COMMAND_FACE;
+    command.value = CLOCK_FACE_FILAMENT;
+    result = app_action_home_assistant_command(&state, &command, now);
+    EXPECT_TRUE(app_action_has_effect(&result, APP_EFFECT_SETTINGS_CHANGED));
+    EXPECT_EQ_INT(CLOCK_FACE_FILAMENT, state.settings.current_face);
+    command.value = CLOCK_FACE_SLAVA;
+    result = app_action_home_assistant_command(&state, &command, now);
+    EXPECT_EQ_INT(0, result.effects);
+    command.value = 200;
+    result = app_action_home_assistant_command(&state, &command, now);
+    EXPECT_EQ_INT(0, result.effects);
+    EXPECT_EQ_INT(CLOCK_FACE_FILAMENT, state.settings.current_face);
+    return 0;
+}
+
 int main(void)
 {
     int status;
@@ -195,6 +304,16 @@ int main(void)
     }
 
     status = test_cancel_next_and_undo();
+    if (status != 0) {
+        return status;
+    }
+
+    status = test_home_assistant_settings();
+    if (status != 0) {
+        return status;
+    }
+
+    status = test_home_assistant_commands();
     if (status != 0) {
         return status;
     }

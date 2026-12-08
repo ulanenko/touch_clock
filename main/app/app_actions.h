@@ -98,5 +98,13 @@ app_action_result_t app_action_alarm_stop(app_state_t *state, time_t now);
 app_action_result_t app_action_alarm_test_toggle(app_state_t *state);
 app_action_result_t app_action_cancel_next_alarm(app_state_t *state, time_t now);
 app_action_result_t app_action_undo_cancel_next_alarm(app_state_t *state, time_t now);
+/* Settings › Other › Home Assistant: the switch, broker, port and login, saved together. */
+app_action_result_t app_action_set_home_assistant(app_state_t *state, const home_assistant_settings_t *config);
+/* A command from Home Assistant, through the same actions as the clock's own controls: snooze
+ * (only while ringing), stop (ringing or snoozed), skip next (the banner's cancel), the quick
+ * sheet's brightness slider (percent), the face. */
+app_action_result_t app_action_home_assistant_command(app_state_t *state,
+                                                      const ha_mqtt_command_t *command,
+                                                      time_t now);
 app_action_result_t app_action_request_ota_check(app_state_t *state);
 app_action_result_t app_action_request_ota_install(app_state_t *state);

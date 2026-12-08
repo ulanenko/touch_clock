@@ -11,6 +11,7 @@
 #include "driver/ledc.h"
 #include "esp_err.h"
 #include "esp_timer.h"
+#include "home_assistant.h"
 #include "sdkconfig.h"
 #include "ota_update.h"
 #include "telemetry_update.h"
@@ -238,6 +239,18 @@ static void esp_telemetry_tick_service(const app_runtime_state_t *runtime,
     telemetry_update_tick(runtime, settings, now);
 }
 
+static int esp_home_assistant_init_service(void)
+{
+    return home_assistant_init();
+}
+
+static const home_assistant_service_t s_home_assistant_service = {
+    .init = esp_home_assistant_init_service,
+    .tick = home_assistant_tick,
+    .take_command = home_assistant_take_command,
+    .snapshot = home_assistant_snapshot,
+};
+
 static int esp_settings_load(app_settings_t *settings)
 {
     return app_settings_load(settings);
@@ -336,6 +349,11 @@ const ota_service_t *platform_esp_ota_service(void)
 const telemetry_service_t *platform_esp_telemetry_service(void)
 {
     return &s_telemetry_service;
+}
+
+const home_assistant_service_t *platform_esp_home_assistant_service(void)
+{
+    return &s_home_assistant_service;
 }
 
 const settings_store_t *platform_esp_settings_store(void)
