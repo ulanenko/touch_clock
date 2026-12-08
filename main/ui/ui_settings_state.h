@@ -47,6 +47,23 @@ typedef struct {
     bool image;
 } ui_st_dim_t;
 
+/* The text entry screen (ui_settings_entry.c): Join network. */
+typedef struct {
+    lv_obj_t *root;
+    lv_obj_t *title;
+    lv_obj_t *meta; /* Instrument: a line under the title, when asked for */
+    lv_obj_t *field;
+    lv_obj_t *eye;
+    lv_obj_t *keyboard;
+    lv_obj_t *eyebrow_lock; /* Instrument */
+    lv_obj_t *field_lock;   /* Atelier */
+    lv_obj_t *under;        /* the page hidden under it while it is up */
+    int32_t pad_left;       /* the field's own padding, without the lock and eye */
+    int32_t pad_right;
+    bool password;
+    bool show_password;
+} st_entry_t;
+
 typedef struct {
     /* Navigation. */
     bool open;
@@ -96,14 +113,8 @@ typedef struct {
     ui_st_item_t net_item[UI_ST_NET_MAX];
 
     /* Join network. */
-    lv_obj_t *join_root;
-    lv_obj_t *join_title;
-    lv_obj_t *join_meta;
-    lv_obj_t *join_field;
-    lv_obj_t *join_eye;
-    lv_obj_t *join_keyboard;
+    st_entry_t join;
     bool join_open;
-    bool join_show_password;
     char join_ssid[33];
 
     /* Time zone and manual time. */

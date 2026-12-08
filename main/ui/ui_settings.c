@@ -1179,8 +1179,8 @@ static void debug_join(clock_ui_context_t *ctx)
 
 static void debug_join_type(clock_ui_context_t *ctx)
 {
-    if (ST(ctx)->join_open && ST(ctx)->join_field != NULL) {
-        lv_textarea_set_text(ST(ctx)->join_field, "lumiere2026");
+    if (ST(ctx)->join_open && ST(ctx)->join.field != NULL) {
+        lv_textarea_set_text(ST(ctx)->join.field, "lumiere2026");
     }
 }
 

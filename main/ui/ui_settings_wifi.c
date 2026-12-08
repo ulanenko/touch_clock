@@ -48,8 +48,6 @@ static const ui_l10n_str_t s_date_time = UI_L10N_STR("Date and time", "Data i go
                                                      "Datum en tijd");
 static const ui_l10n_str_t s_date = UI_L10N_STR("Date", "Data", "Дата", "Дата", "Datum");
 
-#define JOIN_KB_W 612
-
 /* --- Helpers --------------------------------------------------------------------------- */
 
 static bool wifi_connected(const clock_ui_context_t *ctx)
@@ -603,156 +601,10 @@ static void join_connect_cb(lv_event_t *e)
     if (!st->join_open || st->join_ssid[0] == '\0') {
         return;
     }
-    password = lv_textarea_get_text(st->join_field);
+    password = lv_textarea_get_text(st->join.field);
     request_save_wifi_credentials(ctx, st->join_ssid, password != NULL ? password : "");
     st_join_close(ctx);
     st_wifi_sync(ctx, true);
-}
-
-static void join_eye_cb(lv_event_t *e)
-{
-    clock_ui_context_t *ctx = lv_event_get_user_data(e);
-    clock_ui_settings_state_t *st = ST(ctx);
-
-    st->join_show_password = !st->join_show_password;
-    lv_textarea_set_password_mode(st->join_field, !st->join_show_password);
-    kit_icon_set(lv_obj_get_child(st->join_eye, 0), st->join_show_password ? KIT_ICON_EYE_OFF : KIT_ICON_EYE);
-}
-
-static void join_build(clock_ui_context_t *ctx)
-{
-    const ui_skin_t *sk = ui_skin();
-    clock_ui_settings_state_t *st = ST(ctx);
-    lv_obj_t *root;
-    lv_obj_t *box;
-    lv_obj_t *b;
-    lv_obj_t *label;
-    int32_t kb_y;
-    int32_t kb_h;
-    int32_t field_y;
-
-    root = lv_obj_create(ui_chrome_root(ctx));
-    lv_obj_remove_style_all(root);
-    lv_obj_remove_flag(root, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_size(root, KIT_SCREEN, KIT_SCREEN);
-    lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
-    lv_obj_set_style_bg_color(root, sk->bg, 0);
-    lv_obj_add_flag(root, LV_OBJ_FLAG_HIDDEN);
-    st->join_root = root;
-
-    if (ui_skin_is_instrument()) {
-        box = st_hbox(root, 8);
-        lv_obj_align(box, LV_ALIGN_TOP_MID, 0, 40);
-        kit_icon_small(box, KIT_ICON_LOCK, sk->label);
-        st_label(ctx, box, KIT_TEXT_LABEL, ST_ID(L10N_JOIN_NETWORK));
-        field_y = 150;
-        kb_y = 240;
-        kb_h = 4 * 64 + 18;
-    } else if (ui_skin_is_orbit()) {
-        field_y = 124;
-        kb_y = 224;
-        kb_h = 4 * 64 + 24;
-    } else {
-        label = st_label(ctx, root, KIT_TEXT_LABEL, ST_ID(L10N_JOIN_NETWORK));
-        lv_obj_align(label, LV_ALIGN_TOP_MID, 0, 50);
-        field_y = 132;
-        kb_y = 226;
-        kb_h = 4 * 70 + 18;
-    }
-
-    st->join_title = kit_label(root, KIT_TEXT_TITLE, "");
-    lv_obj_set_width(st->join_title, ui_skin_is_orbit() ? 380 : 440);
-    lv_label_set_long_mode(st->join_title, LV_LABEL_LONG_MODE_DOTS);
-    lv_obj_set_style_text_align(st->join_title, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_align(st->join_title, LV_ALIGN_TOP_MID, 0, ui_skin_is_instrument() ? 68 : ui_skin_is_orbit() ? 56 : 80);
-
-    if (ui_skin_is_instrument()) {
-        st->join_meta = kit_label(root, KIT_TEXT_CAPTION, "");
-        lv_obj_set_style_text_color(st->join_meta, sk->text_2, 0);
-        lv_obj_align(st->join_meta, LV_ALIGN_TOP_MID, 0, 112);
-    }
-
-    st->join_field = lv_textarea_create(root);
-    kit_style_field(st->join_field);
-    lv_textarea_set_one_line(st->join_field, true);
-    lv_textarea_set_password_mode(st->join_field, true);
-    lv_textarea_set_max_length(st->join_field, 64);
-    lv_obj_add_state(st->join_field, LV_STATE_FOCUSED);
-    lv_obj_remove_flag(st->join_field, LV_OBJ_FLAG_CLICK_FOCUSABLE);
-    st_keep_gestures(st->join_field);
-
-    if (ui_skin_is_instrument()) {
-        lv_obj_set_width(st->join_field, 364);
-        lv_obj_set_pos(st->join_field, 136, field_y);
-        st->join_eye = kit_round_button(root, KIT_BUTTON_SECONDARY, KIT_ICON_EYE, 72);
-        lv_obj_set_style_radius(st->join_eye, sk->radius_s, 0);
-        lv_obj_set_pos(st->join_eye, 512, field_y);
-    } else {
-        int32_t w = ui_skin_is_orbit() ? 520 : 420;
-        int32_t h;
-
-        lv_obj_set_width(st->join_field, w);
-        lv_obj_update_layout(st->join_field);
-        h = lv_obj_get_height(st->join_field);
-        lv_obj_set_pos(st->join_field, (KIT_SCREEN - w) / 2, field_y);
-        lv_obj_set_style_pad_right(st->join_field, 80, 0);
-        if (ui_skin_is_atelier()) {
-            lv_obj_t *lock = kit_icon_small(root, KIT_ICON_LOCK, sk->text_3);
-
-            lv_obj_set_style_pad_left(st->join_field, 60, 0);
-            lv_obj_set_pos(lock, (KIT_SCREEN - w) / 2 + 26, field_y + (h - 22) / 2);
-        }
-        st->join_eye = kit_round_button(root, KIT_BUTTON_QUIET, KIT_ICON_EYE, 56);
-        lv_obj_set_style_bg_opa(st->join_eye, LV_OPA_COVER, 0);
-        lv_obj_set_style_bg_color(st->join_eye, ui_skin_is_orbit() ? sk->well : sk->raised, 0);
-        lv_obj_set_style_border_width(st->join_eye, 0, 0);
-        lv_obj_set_style_image_recolor(lv_obj_get_child(st->join_eye, 0), ui_skin_is_orbit() ? sk->text : sk->value, 0);
-        lv_obj_set_pos(st->join_eye, (KIT_SCREEN + w) / 2 - 56 - (h - 56) / 2, field_y + (h - 56) / 2);
-    }
-    lv_obj_add_event_cb(st->join_eye, join_eye_cb, LV_EVENT_CLICKED, ctx);
-
-    st->join_keyboard = lv_keyboard_create(root);
-    kit_style_keyboard(st->join_keyboard);
-    lv_obj_set_size(st->join_keyboard, JOIN_KB_W, kb_h);
-    lv_obj_set_pos(st->join_keyboard, (KIT_SCREEN - JOIN_KB_W) / 2, kb_y);
-    lv_keyboard_set_textarea(st->join_keyboard, st->join_field);
-    lv_obj_add_event_cb(st->join_keyboard, join_connect_cb, LV_EVENT_READY, ctx);
-    st_keep_gestures(st->join_keyboard);
-
-    if (ui_skin_is_orbit()) {
-        static const int32_t xs[2] = {232, 392};
-
-        for (int i = 0; i < 2; i++) {
-            b = kit_round_button(root, i == 0 ? KIT_BUTTON_SECONDARY : KIT_BUTTON_PRIMARY,
-                                 i == 0 ? KIT_ICON_CLOSE : KIT_ICON_NONE, 96);
-            lv_obj_set_pos(b, xs[i], kb_y + kb_h + 14);
-            if (i == 1) {
-                lv_obj_center(st_image(b, &ui_settings_arrow_36, sk->accent_text));
-            }
-            lv_obj_add_event_cb(b, i == 0 ? join_close_cb : join_connect_cb, LV_EVENT_CLICKED, ctx);
-            label = st_label(ctx, root, KIT_TEXT_LABEL, ST_ID(i == 0 ? L10N_CANCEL : L10N_CONNECT));
-            lv_obj_set_width(label, 150);
-            lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
-            lv_obj_set_pos(label, xs[i] + 48 - 75, kb_y + kb_h + 14 + 100);
-            if (i == 1) {
-                lv_obj_set_style_text_color(label, sk->text, 0);
-            }
-        }
-    } else {
-        int32_t w = ui_skin_is_instrument() ? 216 : 180;
-
-        box = st_hbox(root, 16);
-        lv_obj_align(box, LV_ALIGN_TOP_MID, 0, kb_y + kb_h + (ui_skin_is_instrument() ? 16 : 22));
-        b = kit_button(box, KIT_BUTTON_SECONDARY, KIT_ICON_NONE, "");
-        st_bind(ctx, button_label(b), ST_ID(L10N_CANCEL));
-        lv_obj_set_size(b, w, 72);
-        lv_obj_add_event_cb(b, join_close_cb, LV_EVENT_CLICKED, ctx);
-        b = kit_button(box, KIT_BUTTON_PRIMARY, KIT_ICON_NONE, "");
-        st_bind(ctx, button_label(b), ST_ID(L10N_CONNECT));
-        lv_obj_set_size(b, w, 72);
-        lv_obj_add_event_cb(b, join_connect_cb, LV_EVENT_CLICKED, ctx);
-    }
-    lv_obj_remove_flag(root, LV_OBJ_FLAG_GESTURE_BUBBLE);
 }
 
 void st_join_open(clock_ui_context_t *ctx, const char *ssid, int rssi, int authmode)
@@ -760,24 +612,26 @@ void st_join_open(clock_ui_context_t *ctx, const char *ssid, int rssi, int authm
     clock_ui_settings_state_t *st = ST(ctx);
     char text[64];
 
-    if (st->join_root == NULL) {
-        join_build(ctx);
+    if (st->join.root == NULL) {
+        st_entry_opts_t opts = {
+            .eyebrow = ST_ID(L10N_JOIN_NETWORK),
+            .confirm = ST_ID(L10N_CONNECT),
+            .meta = true,
+            .on_confirm = join_connect_cb,
+            .on_cancel = join_close_cb,
+        };
+
+        st_entry_build(ctx, &st->join, &opts);
     }
     snprintf(st->join_ssid, sizeof(st->join_ssid), "%s", ssid != NULL ? ssid : "");
-    kit_label_set_text(st->join_title, st->join_ssid);
-    if (st->join_meta != NULL) {
+    if (st->join.meta != NULL) {
         snprintf(text, sizeof(text), "%s · \xE2\x88\x92%d dBm", auth_name(ctx, authmode), -rssi);
-        kit_label_set_text(st->join_meta, text);
+        kit_label_set_text(st->join.meta, text);
     }
-    lv_textarea_set_placeholder_text(st->join_field, ui_l10n_text(ctx, L10N_PASSWORD));
-    lv_textarea_set_text(st->join_field, "");
-    st->join_show_password = false;
-    lv_textarea_set_password_mode(st->join_field, true);
-    kit_icon_set(lv_obj_get_child(st->join_eye, 0), KIT_ICON_EYE);
-    lv_keyboard_set_mode(st->join_keyboard, LV_KEYBOARD_MODE_TEXT_LOWER);
+    st_entry_set_password(&st->join, true);
     st->join_open = true;
-    kit_show(st->join_root, true);
-    lv_obj_move_foreground(st->join_root);
+    st_entry_show(&st->join, st->pages[st->page].root, st->join_ssid, "", ui_l10n_text(ctx, L10N_PASSWORD),
+                  LV_KEYBOARD_MODE_TEXT_LOWER);
 }
 
 void st_join_close(clock_ui_context_t *ctx)
@@ -786,10 +640,7 @@ void st_join_close(clock_ui_context_t *ctx)
 
     st->join_open = false;
     st->join_ssid[0] = '\0';
-    if (st->join_field != NULL) {
-        lv_textarea_set_text(st->join_field, "");
-    }
-    kit_show(st->join_root, false);
+    st_entry_hide(&st->join);
 }
 
 /* --- Time zone ------------------------------------------------------------------------- */
