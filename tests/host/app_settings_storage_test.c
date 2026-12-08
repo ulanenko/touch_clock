@@ -493,6 +493,53 @@ static int test_face_themes_from_fewer_faces(void)
     return 0;
 }
 
+/* Home Assistant's keys came after version 11: a clock saved before them loads with it off and
+ * the default port; what is entered survives a save and load. */
+static int test_home_assistant_keys(void)
+{
+    fake_store_t store = {0};
+    app_settings_storage_t storage = make_storage(&store);
+    app_settings_t saved;
+    app_settings_t loaded;
+
+    EXPECT_EQ_INT(ESP_OK, store_set_u32(&store, "ver", 11));
+    EXPECT_EQ_INT(ESP_OK, store_set_u8(&store, "base_bri", 64));
+    EXPECT_EQ_INT(ESP_OK, app_settings_load_from_storage(&storage, &loaded));
+    EXPECT_EQ_INT(64, loaded.base_brightness);
+    EXPECT_FALSE(loaded.home_assistant.enabled);
+    EXPECT_EQ_INT(HOME_ASSISTANT_DEFAULT_PORT, loaded.home_assistant.port);
+    EXPECT_STR_EQ("", loaded.home_assistant.host);
+    EXPECT_STR_EQ("", loaded.home_assistant.username);
+    EXPECT_STR_EQ("", loaded.home_assistant.password);
+
+    saved = loaded;
+    saved.home_assistant.enabled = true;
+    saved.home_assistant.port = 1884;
+    snprintf(saved.home_assistant.host, sizeof(saved.home_assistant.host), "broker.lan");
+    snprintf(saved.home_assistant.username, sizeof(saved.home_assistant.username), "clock");
+    snprintf(saved.home_assistant.password, sizeof(saved.home_assistant.password), "not-a-real-one");
+    EXPECT_EQ_INT(ESP_OK, app_settings_save_to_storage(&storage, &saved));
+    EXPECT_TRUE(find_entry(&store, "ha_en") != NULL);
+    EXPECT_EQ_INT(STORE_TYPE_U32, find_entry(&store, "ha_port")->type);
+    EXPECT_EQ_INT(ESP_OK, app_settings_load_from_storage(&storage, &loaded));
+    EXPECT_TRUE(loaded.home_assistant.enabled);
+    EXPECT_EQ_INT(1884, loaded.home_assistant.port);
+    EXPECT_STR_EQ("broker.lan", loaded.home_assistant.host);
+    EXPECT_STR_EQ("clock", loaded.home_assistant.username);
+    EXPECT_STR_EQ("not-a-real-one", loaded.home_assistant.password);
+
+    /* A port that is not one, and a flag byte that is neither 0 nor 1. */
+    EXPECT_EQ_INT(ESP_OK, store_set_u32(&store, "ha_port", 0));
+    EXPECT_EQ_INT(ESP_OK, store_set_u8(&store, "ha_en", 0xFF));
+    EXPECT_EQ_INT(ESP_OK, app_settings_load_from_storage(&storage, &loaded));
+    EXPECT_EQ_INT(HOME_ASSISTANT_DEFAULT_PORT, loaded.home_assistant.port);
+    EXPECT_TRUE(loaded.home_assistant.enabled);
+    EXPECT_EQ_INT(ESP_OK, store_set_u32(&store, "ha_port", 70000));
+    EXPECT_EQ_INT(ESP_OK, app_settings_load_from_storage(&storage, &loaded));
+    EXPECT_EQ_INT(HOME_ASSISTANT_DEFAULT_PORT, loaded.home_assistant.port);
+    return 0;
+}
+
 static int test_future_structured_version_loads_without_reset(void)
 {
     fake_store_t store = {0};
@@ -557,6 +604,10 @@ int main(void)
         return status;
     }
     status = test_face_themes_from_fewer_faces();
+    if (status != 0) {
+        return status;
+    }
+    status = test_home_assistant_keys();
     if (status != 0) {
         return status;
     }

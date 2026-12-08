@@ -375,6 +375,7 @@ ui_st_page_t st_parent(ui_st_page_t id)
         return UI_ST_NIGHT;
     case UI_ST_LANGUAGE:
     case UI_ST_STYLE:
+    case UI_ST_HOME_ASSISTANT:
         return UI_ST_OTHER;
     default:
         return UI_ST_HOME;
@@ -389,7 +390,7 @@ static void gesture_cb(lv_event_t *e)
     if (indev == NULL || lv_indev_get_gesture_dir(indev) != LV_DIR_RIGHT) {
         return;
     }
-    if (ST(ctx)->join_open || ST(ctx)->night_drag >= 0) {
+    if (ST(ctx)->join_open || ST(ctx)->ha_entry_open || ST(ctx)->night_drag >= 0) {
         return;
     }
     lv_indev_wait_release(indev);
@@ -936,6 +937,9 @@ static void build_page(clock_ui_context_t *ctx, ui_st_page_t id)
     case UI_ST_STYLE:
         st_style_build(ctx);
         break;
+    case UI_ST_HOME_ASSISTANT:
+        st_home_build(ctx);
+        break;
     default:
         break;
     }
@@ -983,6 +987,9 @@ static void sync_page(clock_ui_context_t *ctx, ui_st_page_t id, bool force)
     case UI_ST_STYLE:
         st_style_sync(ctx);
         break;
+    case UI_ST_HOME_ASSISTANT:
+        st_home_sync(ctx, force);
+        break;
     default:
         break;
     }
@@ -1004,6 +1011,9 @@ static void present(clock_ui_context_t *ctx, ui_st_page_t id, bool reset_scroll)
     }
     if (st->join_open) {
         st_join_close(ctx);
+    }
+    if (st->ha_entry_open) {
+        st_home_entry_close(ctx);
     }
     st->page = (uint8_t)id;
     st->scrolling = false;
@@ -1049,6 +1059,9 @@ static void close_surface(clock_ui_context_t *ctx)
     if (st->join_open) {
         st_join_close(ctx);
     }
+    if (st->ha_entry_open) {
+        st_home_entry_close(ctx);
+    }
     st->open = false;
     st->night_drag = -1;
     set_scrolling(ctx, NULL, false);
@@ -1074,6 +1087,10 @@ void st_back(clock_ui_context_t *ctx)
     }
     if (st->join_open) {
         st_join_close(ctx);
+        return;
+    }
+    if (st->ha_entry_open) {
+        st_home_entry_close(ctx);
         return;
     }
     if (st->page == UI_ST_HOME) {
@@ -1179,9 +1196,29 @@ static void debug_join(clock_ui_context_t *ctx)
 
 static void debug_join_type(clock_ui_context_t *ctx)
 {
-    if (ST(ctx)->join_open && ST(ctx)->join_field != NULL) {
-        lv_textarea_set_text(ST(ctx)->join_field, "lumiere2026");
+    if (ST(ctx)->join_open && ST(ctx)->join.field != NULL) {
+        lv_textarea_set_text(ST(ctx)->join.field, "lumiere2026");
     }
+}
+
+static void debug_home_assistant(clock_ui_context_t *ctx)
+{
+    debug_sub(ctx, UI_SETTINGS_PAGE_OTHER, UI_ST_HOME_ASSISTANT);
+}
+
+/* The broker's entry with an address typed, then the password's (masked). */
+static void debug_home_assistant_broker(clock_ui_context_t *ctx)
+{
+    debug_home_assistant(ctx);
+    st_home_entry_open(ctx, 0);
+    lv_textarea_set_text(ST(ctx)->ha_entry.field, "homeassistant.local");
+}
+
+static void debug_home_assistant_password(clock_ui_context_t *ctx)
+{
+    debug_home_assistant(ctx);
+    st_home_entry_open(ctx, 3);
+    lv_textarea_set_text(ST(ctx)->ha_entry.field, "example");
 }
 
 static void debug_about(clock_ui_context_t *ctx)
@@ -1288,6 +1325,9 @@ void ui_settings_create(clock_ui_context_t *ctx)
     ui_debug_register("language_picker", debug_language);
     ui_debug_register("style_picker", debug_style);
     ui_debug_register("about", debug_about);
+    ui_debug_register("home_assistant", debug_home_assistant);
+    ui_debug_register("home_assistant_broker", debug_home_assistant_broker);
+    ui_debug_register("home_assistant_password", debug_home_assistant_password);
     st_night_prewarm();
 }
 

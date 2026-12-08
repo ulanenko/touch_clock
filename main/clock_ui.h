@@ -58,6 +58,8 @@ typedef struct {
     void (*on_alarm_test_stop_requested)(void *user_ctx);
     void (*on_next_alarm_cancel_requested)(void *user_ctx);
     void (*on_next_alarm_cancel_undo_requested)(void *user_ctx);
+    /* Settings › Other › Home Assistant: the switch, broker, port and login, all at once. */
+    void (*on_set_home_assistant)(void *user_ctx, const home_assistant_settings_t *config);
 } clock_ui_callbacks_t;
 
 esp_err_t clock_ui_begin_boot(const app_settings_t *settings,

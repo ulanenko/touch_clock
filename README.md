@@ -2,8 +2,8 @@
 
 Bedside clock firmware for the **Waveshare ESP32-P4-WIFI6-Touch-LCD-4C**: a 4-inch, 720x720 round touch
 display. It is built with ESP-IDF 5.5.3 and LVGL 9.3. The clock tells the time, rings alarms, dims itself
-at night and brings the screen up slowly before an alarm. Wi-Fi is used for time sync, firmware updates and
-an optional status heartbeat. The clock keeps time and rings without it.
+at night and brings the screen up slowly before an alarm. Wi-Fi is used for time sync, firmware updates, an
+optional status heartbeat and an optional link to Home Assistant. The clock keeps time and rings without it.
 
 ## Hardware
 
@@ -86,8 +86,8 @@ with `UI_L10N_STR`.
 - **Alarm banner.** Within half an hour of an alarm, a banner on the face shows it. A tap cancels only that
   occurrence; a second tap on "Cancelled" soon after brings it back.
 - **Settings.** Wi-Fi (networks, join with the on-screen keyboard, forget, time zone, automatic sync, sync
-  now, manual time), Night, and Other (language, interface style, touch sound and its volume, software
-  update, About, restart).
+  now, manual time), Night, and Other (language, interface style, Home Assistant, touch sound and its
+  volume, software update, About, restart).
 - **Night mode.** A schedule, a night brightness and a night face. While it is on, the night face shows with
   a small overlay: a moon at 12 and the next alarm at 6. Touch sounds and the start-up chime stay silent at
   night.
@@ -120,6 +120,14 @@ with `UI_L10N_STR`.
   free memory) is posted every 5 minutes by default, over https only, with a token. It is off unless a URL
   is configured. Backend: [docs/railway_status.md](docs/railway_status.md).
 
+- **Home Assistant (optional).** Off by default. Switched on in Settings › Other › Home Assistant with an
+  MQTT broker (host or IP, port 1883 by default; `mqtts://` before the host for TLS) and a login, the clock
+  joins Home Assistant over MQTT with discovery, locally and both ways: next alarm, alarm ringing,
+  sunrise, an alarm event (ringing, snoozed, stopped, skipped), Snooze, Stop alarm and Skip next alarm
+  buttons, the brightness, the face, and the Wi-Fi signal and IP. The broker and login are entered on the
+  clock and kept in NVS only. A broker that is down changes nothing for the clock. Setup:
+  [docs/operations.md](docs/operations.md#home-assistant).
+
 The OTA and telemetry URLs and the token are set in `idf.py menuconfig` › Touch Clock and live in the
 untracked `sdkconfig`. Never commit it. See [docs/operations.md](docs/operations.md).
 
@@ -131,10 +139,10 @@ The code is layered so that the logic can be tested on a desktop. Each layer onl
 |---|---|---|
 | Boot | [main/main.c](main/main.c) | NVS init, display config (`TRIPLE_FULL`, 10 KB UI stack), starts the controller |
 | ESP glue | [main/app_controller.c](main/app_controller.c) | wires the ESP services into the core, turns UI callbacks into app actions, runs the 1 s tick timer |
-| Controller core | [main/app/](main/app) | `app_controller_core.c`: boot, tick, applying action results, debounced settings save, brightness, alarm audio. `app_actions.c`: one function per user action, returning the effects to apply. `app_settings_storage.c`: settings to and from a key-value store. `app_state.h`: the state |
-| Domain | [main/domain/](main/domain) | pure logic: `alarm_scheduler`, `brightness_policy`, `face_catalog`, `settings_policy` (defaults, sanitising), `timezone_rules`, `ota_manifest` (parsing, version compare). Types in `clock_types.h` and `app_settings_types.h` |
-| Platform | [main/platform/](main/platform) | `platform_services.h`: service interfaces (clock, audio, Wi-Fi, display, OTA, telemetry, settings store). `platform_esp_services.c`: their ESP implementations |
-| ESP services | [main/wifi_time.c](main/wifi_time.c), [main/ota_update.c](main/ota_update.c), [main/telemetry_update.c](main/telemetry_update.c), [main/alarm_audio.c](main/alarm_audio.c), [main/alarm_tones.c](main/alarm_tones.c), [main/app_settings.c](main/app_settings.c) | Wi-Fi and SNTP, OTA, heartbeat, audio playback and synthesised tones, NVS |
+| Controller core | [main/app/](main/app) | `app_controller_core.c`: boot, tick, applying action results, debounced settings save, brightness, alarm audio, Home Assistant's commands and reports. `app_actions.c`: one function per user action (and per Home Assistant command), returning the effects to apply. `app_settings_storage.c`: settings to and from a key-value store. `app_state.h`: the state |
+| Domain | [main/domain/](main/domain) | pure logic: `alarm_scheduler`, `brightness_policy`, `face_catalog`, `settings_policy` (defaults, sanitising), `timezone_rules`, `ota_manifest` (parsing, version compare), `ha_mqtt` (Home Assistant's topics, discovery, state and event payloads, command parsing). Types in `clock_types.h` and `app_settings_types.h` |
+| Platform | [main/platform/](main/platform) | `platform_services.h`: service interfaces (clock, audio, Wi-Fi, display, OTA, telemetry, Home Assistant, settings store). `platform_esp_services.c`: their ESP implementations |
+| ESP services | [main/wifi_time.c](main/wifi_time.c), [main/ota_update.c](main/ota_update.c), [main/telemetry_update.c](main/telemetry_update.c), [main/home_assistant.c](main/home_assistant.c), [main/alarm_audio.c](main/alarm_audio.c), [main/alarm_tones.c](main/alarm_tones.c), [main/app_settings.c](main/app_settings.c) | Wi-Fi and SNTP, OTA, heartbeat, the MQTT client for Home Assistant, audio playback and synthesised tones, NVS |
 | UI | [main/clock_ui.h](main/clock_ui.h), [main/clock_ui.c](main/clock_ui.c), [main/ui/](main/ui) | LVGL. Public boundary `clock_ui.h` (boot, tick, refresh, callbacks) |
 
 Inside [main/ui/](main/ui):
@@ -144,7 +152,7 @@ Inside [main/ui/](main/ui):
 | Shell and faces | `ui_shell.c` (tileview, face slide, sheet backdrop), `ui_faces.c`, `ui_faces_evening.c`, `ui_sunrise.c`, `ui_boot.c` |
 | Chrome core | `ui_chrome.c` (chrome lifecycle, debug calls), `ui_areas.h` (what the areas share), `ui_l10n.c`, `ui_format.c` |
 | Face chrome | `ui_face_controls.c`, `ui_face_sheet.c`, `ui_face_themes.c`, `ui_brightness.c` (quick sheet), `ui_face_night.c` |
-| Settings | `ui_settings.c`, `ui_settings_wifi.c`, `ui_settings_night.c`, `ui_settings_other.c` |
+| Settings | `ui_settings.c`, `ui_settings_wifi.c`, `ui_settings_night.c`, `ui_settings_other.c`, `ui_settings_home.c` (Home Assistant), `ui_settings_entry.c` (the text entry screen) |
 | Alarms | `ui_alarms.c`, `ui_alarms_list.c`, `ui_alarms_editor.c`, `ui_alarms_timeset.c`, `ui_alarms_ring.c` |
 | Kit | `kit/ui_skin.c` (style tokens), `kit/ui_kit*.c` (components, controls, text, cached dials), `kit/ui_glass.c` (Liquid Glass) |
 | Rendering support | `ui_ppa_blend.c` (hardware blending), `ui_lv_mem.c` (LVGL allocator), `ui_frame_free.c` |

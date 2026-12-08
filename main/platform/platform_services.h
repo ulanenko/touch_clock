@@ -6,6 +6,7 @@
 #include <time.h>
 
 #include "domain/app_settings_types.h"
+#include "domain/ha_mqtt.h"
 
 typedef struct {
     time_t (*now)(void);
@@ -66,6 +67,18 @@ typedef struct {
     int (*init)(void);
     void (*tick)(const app_runtime_state_t *runtime, const app_settings_t *settings, time_t now);
 } telemetry_service_t;
+
+/* Home Assistant over MQTT. The client runs in tasks of its own: none of these block. */
+typedef struct {
+    int (*init)(void);
+    /* Each tick: the settings (the broker, on or off), the clock's state and the alarm events
+     * (ha_mqtt_event_t bits) since the last tick, to be sent when they change. */
+    void (*tick)(const app_runtime_state_t *runtime, const app_settings_t *settings, uint32_t events, time_t now);
+    /* The next command from Home Assistant, false when none is waiting. */
+    bool (*take_command)(ha_mqtt_command_t *command);
+    /* The connection's status into runtime->home_assistant_status. */
+    void (*snapshot)(app_runtime_state_t *runtime);
+} home_assistant_service_t;
 
 typedef struct {
     int (*load)(app_settings_t *settings);

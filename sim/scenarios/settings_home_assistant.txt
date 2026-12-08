@@ -1,0 +1,145 @@
+# Settings › Other › Home Assistant in the four styles: off, connected, refused, the broker's
+# and the password's entry; then Polish and Russian (the longest strings) in Orbit.
+wait 300
+set style 0
+wait 300
+set ha_enabled 0
+call open_other
+wait 300
+shot instrument_ha_other
+call home_assistant
+wait 400
+shot instrument_ha_off
+set ha_enabled 1
+wait 300
+shot instrument_ha_connected
+set ha_status 4
+wait 300
+shot instrument_ha_refused
+call home_assistant_broker
+wait 400
+shot instrument_ha_broker
+call settings_back
+wait 200
+call home_assistant_password
+wait 400
+shot instrument_ha_password
+call settings_back
+wait 200
+shot instrument_ha_back
+call settings_scroll_end
+wait 300
+shot instrument_ha_end
+call close_settings
+wait 300
+set style 1
+wait 300
+set ha_enabled 0
+call open_other
+wait 300
+shot orbit_ha_other
+call home_assistant
+wait 400
+shot orbit_ha_off
+set ha_enabled 1
+wait 300
+shot orbit_ha_connected
+set ha_status 4
+wait 300
+shot orbit_ha_refused
+call home_assistant_broker
+wait 400
+shot orbit_ha_broker
+call settings_back
+wait 200
+call home_assistant_password
+wait 400
+shot orbit_ha_password
+call settings_back
+wait 200
+shot orbit_ha_back
+call settings_scroll_end
+wait 300
+shot orbit_ha_end
+call close_settings
+wait 300
+set style 2
+wait 300
+set ha_enabled 0
+call open_other
+wait 300
+shot atelier_ha_other
+call home_assistant
+wait 400
+shot atelier_ha_off
+set ha_enabled 1
+wait 300
+shot atelier_ha_connected
+set ha_status 4
+wait 300
+shot atelier_ha_refused
+call home_assistant_broker
+wait 400
+shot atelier_ha_broker
+call settings_back
+wait 200
+call home_assistant_password
+wait 400
+shot atelier_ha_password
+call settings_back
+wait 200
+shot atelier_ha_back
+call settings_scroll_end
+wait 300
+shot atelier_ha_end
+call close_settings
+wait 300
+set style 3
+wait 300
+set ha_enabled 0
+call open_other
+wait 300
+shot glass_ha_other
+call home_assistant
+wait 400
+shot glass_ha_off
+set ha_enabled 1
+wait 300
+shot glass_ha_connected
+set ha_status 4
+wait 300
+shot glass_ha_refused
+call home_assistant_broker
+wait 400
+shot glass_ha_broker
+call settings_back
+wait 200
+call home_assistant_password
+wait 400
+shot glass_ha_password
+call settings_back
+wait 200
+shot glass_ha_back
+call settings_scroll_end
+wait 300
+shot glass_ha_end
+call close_settings
+wait 300
+set style 1
+wait 300
+set language 1
+set ha_status 5
+call home_assistant
+wait 400
+shot orbit_ha_pl
+set language 3
+wait 300
+call home_assistant
+wait 300
+shot orbit_ha_ru
+call settings_scroll_end
+wait 300
+shot orbit_ha_ru_end
+set language 0
+call close_settings
+wait 300

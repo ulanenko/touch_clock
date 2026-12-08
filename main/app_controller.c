@@ -153,6 +153,14 @@ static void on_wifi_sync_requested(void *user_ctx)
     app_controller_core_apply_action_result(&app->core, &result, app->core.config.clock_service->now());
 }
 
+static void on_set_home_assistant(void *user_ctx, const home_assistant_settings_t *config)
+{
+    app_controller_t *app = (app_controller_t *)user_ctx;
+    app_action_result_t result = app_action_set_home_assistant(&app->core.state, config);
+
+    app_controller_core_apply_action_result(&app->core, &result, app->core.config.clock_service->now());
+}
+
 static void on_ota_check_requested(void *user_ctx)
 {
     app_controller_t *app = (app_controller_t *)user_ctx;
@@ -512,6 +520,7 @@ esp_err_t app_controller_start(const bsp_display_cfg_t *display_cfg)
         .on_alarm_test_stop_requested = on_alarm_test_stop_requested,
         .on_next_alarm_cancel_requested = on_next_alarm_cancel_requested,
         .on_next_alarm_cancel_undo_requested = on_next_alarm_cancel_undo_requested,
+        .on_set_home_assistant = on_set_home_assistant,
     };
     bsp_display_cfg_t display_cfg_copy = *display_cfg;
     app_controller_core_config_t core_config = {
@@ -521,6 +530,7 @@ esp_err_t app_controller_start(const bsp_display_cfg_t *display_cfg)
         .display_service = platform_esp_display_service(),
         .ota_service = platform_esp_ota_service(),
         .telemetry_service = platform_esp_telemetry_service(),
+        .home_assistant_service = platform_esp_home_assistant_service(),
         .settings_store = platform_esp_settings_store(),
         .monotonic_ms = monotonic_ms,
         .monotonic_ctx = NULL,

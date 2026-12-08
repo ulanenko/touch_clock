@@ -60,9 +60,15 @@
 #define SETTINGS_KEY_LAST_SYNCED "last_sync"
 #define SETTINGS_KEY_SKIPPED_EPOCH "skip_epoch"
 #define SETTINGS_KEY_SKIPPED_INDEX "skip_idx"
+#define SETTINGS_KEY_HA_ENABLED "ha_en"
+#define SETTINGS_KEY_HA_HOST "ha_host"
+#define SETTINGS_KEY_HA_PORT "ha_port"
+#define SETTINGS_KEY_HA_USERNAME "ha_user"
+#define SETTINGS_KEY_HA_PASSWORD "ha_pass"
 
 typedef enum {
     SETTINGS_FIELD_U8,
+    SETTINGS_FIELD_U16, /* kept as a u32 key */
     SETTINGS_FIELD_I8,
     SETTINGS_FIELD_I64,
     SETTINGS_FIELD_STR,
@@ -246,6 +252,36 @@ static const settings_field_descriptor_t s_settings_fields[] = {
         .kind = SETTINGS_FIELD_I8,
         .offset = offsetof(app_settings_t, skipped_alarm_index),
     },
+    /* Home Assistant: added after version 11 as keys of their own, so a clock updated from
+     * an older firmware finds none of them and starts with it off. */
+    {
+        .key = SETTINGS_KEY_HA_ENABLED,
+        .kind = SETTINGS_FIELD_U8,
+        .offset = offsetof(app_settings_t, home_assistant.enabled),
+    },
+    {
+        .key = SETTINGS_KEY_HA_HOST,
+        .kind = SETTINGS_FIELD_STR,
+        .offset = offsetof(app_settings_t, home_assistant.host),
+        .size = sizeof(((app_settings_t *)0)->home_assistant.host),
+    },
+    {
+        .key = SETTINGS_KEY_HA_PORT,
+        .kind = SETTINGS_FIELD_U16,
+        .offset = offsetof(app_settings_t, home_assistant.port),
+    },
+    {
+        .key = SETTINGS_KEY_HA_USERNAME,
+        .kind = SETTINGS_FIELD_STR,
+        .offset = offsetof(app_settings_t, home_assistant.username),
+        .size = sizeof(((app_settings_t *)0)->home_assistant.username),
+    },
+    {
+        .key = SETTINGS_KEY_HA_PASSWORD,
+        .kind = SETTINGS_FIELD_STR,
+        .offset = offsetof(app_settings_t, home_assistant.password),
+        .size = sizeof(((app_settings_t *)0)->home_assistant.password),
+    },
 };
 
 static void set_defaults(app_settings_t *settings)
@@ -274,6 +310,15 @@ static void load_field_if_present(const app_settings_storage_t *storage,
 
         if (storage->get_u8 != NULL && storage->get_u8(storage->ctx, field->key, &loaded) == ESP_OK) {
             *(uint8_t *)field_ptr(settings, field->offset) = loaded;
+        }
+        break;
+    }
+    case SETTINGS_FIELD_U16: {
+        uint32_t loaded = 0;
+
+        if (storage->get_u32 != NULL && storage->get_u32(storage->ctx, field->key, &loaded) == ESP_OK &&
+            loaded <= UINT16_MAX) {
+            *(uint16_t *)field_ptr(settings, field->offset) = (uint16_t)loaded;
         }
         break;
     }
@@ -315,6 +360,10 @@ static esp_err_t save_field(const app_settings_storage_t *storage,
         return storage->set_u8(storage->ctx,
                                field->key,
                                *(const uint8_t *)field_const_ptr(settings, field->offset));
+    case SETTINGS_FIELD_U16:
+        return storage->set_u32(storage->ctx,
+                                field->key,
+                                *(const uint16_t *)field_const_ptr(settings, field->offset));
     case SETTINGS_FIELD_I8:
         return storage->set_i8(storage->ctx,
                                field->key,

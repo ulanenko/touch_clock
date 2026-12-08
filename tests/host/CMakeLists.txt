@@ -15,6 +15,7 @@ add_library(touch_clock_host_core STATIC
     ../../main/domain/alarm_scheduler.c
     ../../main/domain/timezone_rules.c
     ../../main/domain/ota_manifest.c
+    ../../main/domain/ha_mqtt.c
     ../../main/app/app_actions.c
     ../../main/app/app_controller_core.c
     ../../main/app/app_settings_storage.c
@@ -42,3 +43,4 @@ add_touch_clock_host_test(app_controller_core_test app_controller_core_test.c)
 add_touch_clock_host_test(app_settings_storage_test app_settings_storage_test.c)
 add_touch_clock_host_test(ota_manifest_test ota_manifest_test.c)
 add_touch_clock_host_test(localization_test localization_test.c)
+add_touch_clock_host_test(ha_mqtt_test ha_mqtt_test.c)

@@ -631,6 +631,7 @@ app_action_result_t app_action_cancel_next_alarm(app_state_t *state, time_t now)
         return result;
     }
 
+    state->alarm_skips++;
     state->cancel_revert_available = true;
     state->cancel_revert_alarm_index = alarm_index;
     state->cancel_revert_alarm_epoch = alarm_epoch;
@@ -671,6 +672,77 @@ app_action_result_t app_action_undo_cancel_next_alarm(app_state_t *state, time_t
     emit_runtime_changed(&result);
     add_effect(&result, APP_EFFECT_BRIGHTNESS_APPLY);
     return result;
+}
+
+app_action_result_t app_action_set_home_assistant(app_state_t *state, const home_assistant_settings_t *config)
+{
+    app_action_result_t result;
+    home_assistant_settings_t next = *config;
+    char uri[HA_MQTT_URI_MAX];
+
+    app_action_result_init(&result);
+    next.host[sizeof(next.host) - 1] = '\0';
+    next.username[sizeof(next.username) - 1] = '\0';
+    next.password[sizeof(next.password) - 1] = '\0';
+    if (next.port == 0) {
+        next.port = HOME_ASSISTANT_DEFAULT_PORT;
+    }
+    if (next.enabled == state->settings.home_assistant.enabled && next.port == state->settings.home_assistant.port &&
+        strcmp(next.host, state->settings.home_assistant.host) == 0 &&
+        strcmp(next.username, state->settings.home_assistant.username) == 0 &&
+        strcmp(next.password, state->settings.home_assistant.password) == 0) {
+        return result;
+    }
+    state->settings.home_assistant = next;
+    /* Shown at once; the client's own status follows on the next tick. */
+    if (!next.enabled) {
+        state->runtime.home_assistant_status = HOME_ASSISTANT_STATUS_OFF;
+    } else if (!ha_mqtt_broker_uri(&next, uri, sizeof(uri))) {
+        state->runtime.home_assistant_status = HOME_ASSISTANT_STATUS_NO_BROKER;
+    } else {
+        state->runtime.home_assistant_status = HOME_ASSISTANT_STATUS_CONNECTING;
+    }
+    emit_settings_changed(&result);
+    emit_runtime_changed(&result);
+    return result;
+}
+
+app_action_result_t app_action_home_assistant_command(app_state_t *state,
+                                                      const ha_mqtt_command_t *command,
+                                                      time_t now)
+{
+    app_action_result_t result;
+    uint8_t hw;
+
+    app_action_result_init(&result);
+    if (command == NULL) {
+        return result;
+    }
+    switch (command->type) {
+    case HA_MQTT_COMMAND_SNOOZE:
+        /* A snooze with nothing ringing would ring in ten minutes. */
+        return state->runtime.alarm_ringing ? app_action_alarm_snooze(state, now) : result;
+    case HA_MQTT_COMMAND_STOP_ALARM:
+        return state->runtime.alarm_ringing || state->runtime.snooze_active ? app_action_alarm_stop(state, now)
+                                                                            : result;
+    case HA_MQTT_COMMAND_SKIP_NEXT_ALARM:
+        return app_action_cancel_next_alarm(state, now);
+    case HA_MQTT_COMMAND_BRIGHTNESS:
+        /* As the quick sheet's slider (ui_brightness.c): tonight's level in night mode (until
+         * the night ends), the day brightness otherwise. A sunrise or a ringing alarm still
+         * overrides either, as on the clock. */
+        hw = brightness_policy_ui_to_hw(command->value);
+        return state->runtime.in_night_mode ? app_action_set_runtime_night_brightness_override(state, hw, now)
+                                            : app_action_set_base_brightness(state, hw, now);
+    case HA_MQTT_COMMAND_FACE:
+        if (!face_catalog_is_enabled((clock_face_id_t)command->value)) {
+            return result;
+        }
+        return app_action_set_current_face(state, (clock_face_id_t)command->value);
+    case HA_MQTT_COMMAND_NONE:
+    default:
+        return result;
+    }
 }
 
 app_action_result_t app_action_request_ota_check(app_state_t *state)

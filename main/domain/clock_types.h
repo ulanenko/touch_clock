@@ -100,6 +100,27 @@ typedef struct {
     uint8_t time_sync_mode;
 } wifi_settings_t;
 
+/* Home Assistant over MQTT (off by default). The broker and its login are typed in on the
+ * clock and kept in NVS only: never in the source, the config or the firmware image. */
+#define HOME_ASSISTANT_DEFAULT_PORT 1883
+
+typedef struct {
+    bool enabled;
+    uint16_t port;
+    char host[65]; /* a host name or IP; an mqtt:// or mqtts:// prefix is allowed */
+    char username[65];
+    char password[65];
+} home_assistant_settings_t;
+
+typedef enum {
+    HOME_ASSISTANT_STATUS_OFF = 0,
+    HOME_ASSISTANT_STATUS_NO_BROKER,   /* on, but no broker entered */
+    HOME_ASSISTANT_STATUS_CONNECTING,
+    HOME_ASSISTANT_STATUS_CONNECTED,
+    HOME_ASSISTANT_STATUS_REFUSED,     /* the broker turned the login down */
+    HOME_ASSISTANT_STATUS_UNREACHABLE, /* no answer from the broker (or no network) */
+} home_assistant_status_t;
+
 typedef struct {
     char ssid[33];
     int rssi;
@@ -147,4 +168,5 @@ typedef struct {
     int8_t next_alarm_index;
     int8_t active_alarm_index;
     time_t last_trigger_epoch_minute;
+    uint8_t home_assistant_status; /* home_assistant_status_t */
 } app_runtime_state_t;

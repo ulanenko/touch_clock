@@ -1,6 +1,7 @@
 /*
- * Settings › Other: language, interface style, touch sound and its volume, software update
- * and About this device; the language and interface style pickers.
+ * Settings › Other: language, interface style, Home Assistant (its page is ui_settings_home.c),
+ * touch sound and its volume, software update and About this device; the language and
+ * interface style pickers.
  */
 #include "ui/ui_settings_internal.h"
 
@@ -16,6 +17,8 @@
 
 static const ui_l10n_str_t s_interface_style = UI_L10N_STR("Interface style", "Styl interfejsu", "Стиль інтерфейсу",
                                                            "Стиль интерфейса", "Interfacestijl");
+static const ui_l10n_str_t s_home_assistant = UI_L10N_STR("Home Assistant", "Home Assistant", "Home Assistant",
+                                                          "Home Assistant", "Home Assistant");
 static const ui_l10n_str_t s_style_desc[CLOCK_UI_STYLE_COUNT] = {
     [CLOCK_UI_STYLE_INSTRUMENT] = UI_L10N_STR("Graphite keys, one orange signal", "Grafit i jeden pomarańczowy akcent",
                                               "Графіт і один помаранчевий акцент", "Графит и один оранжевый акцент",
@@ -124,6 +127,11 @@ static void language_row_cb(lv_event_t *e)
 static void style_row_cb(lv_event_t *e)
 {
     st_show_page(lv_event_get_user_data(e), UI_ST_STYLE);
+}
+
+static void home_assistant_row_cb(lv_event_t *e)
+{
+    st_show_page(lv_event_get_user_data(e), UI_ST_HOME_ASSISTANT);
 }
 
 static void sound_cb(lv_event_t *e)
@@ -421,6 +429,12 @@ void st_other_build(clock_ui_context_t *ctx)
     }
     st_row(ctx, &row, group, &o, ST_STR(&s_interface_style), ST_NONE);
     st->other_style_value = row.value;
+    o.on_click = home_assistant_row_cb;
+    if (ui_skin_is_orbit()) {
+        o.icon = KIT_ICON_SYNC;
+    }
+    st_row(ctx, &row, group, &o, ST_STR(&s_home_assistant), ST_NONE);
+    st->other_ha_value = row.value;
 
     /* Touch sound and its volume. */
     if (ui_skin_is_orbit()) {
@@ -484,6 +498,7 @@ void st_other_sync(clock_ui_context_t *ctx, bool force)
     kit_label_set_text_if_changed(st->other_lang_value,
                                   l10n_language_name((clock_language_t)ctx->settings->language));
     kit_label_set_text_if_changed(st->other_style_value, ui_skin_style_name(chosen_style(ctx)));
+    kit_label_set_text_if_changed(st->other_ha_value, st_home_assistant_status_text(ctx));
 
     kit_switch_set(st->other_sound_sw, sound);
     if (!lv_slider_is_dragged(st->other_vol_slider)) {

@@ -134,6 +134,14 @@ void settings_policy_sanitize(app_settings_t *settings)
         settings->skipped_alarm_index = -1;
         settings->skipped_alarm_epoch = 0;
     }
+
+    bool_sanitize(&settings->home_assistant.enabled);
+    if (settings->home_assistant.port == 0) {
+        settings->home_assistant.port = HOME_ASSISTANT_DEFAULT_PORT;
+    }
+    settings->home_assistant.host[sizeof(settings->home_assistant.host) - 1] = '\0';
+    settings->home_assistant.username[sizeof(settings->home_assistant.username) - 1] = '\0';
+    settings->home_assistant.password[sizeof(settings->home_assistant.password) - 1] = '\0';
 }
 
 void settings_policy_set_defaults(app_settings_t *settings)
@@ -164,6 +172,8 @@ void settings_policy_set_defaults(app_settings_t *settings)
     settings->night_mode.brightness = 0;
     settings->night_mode.face = default_night_face();
     settings->skipped_alarm_index = -1;
+    settings->home_assistant.enabled = false;
+    settings->home_assistant.port = HOME_ASSISTANT_DEFAULT_PORT;
 
     for (size_t i = 0; i < MAX_ALARMS; ++i) {
         settings->alarms[i].enabled = false;

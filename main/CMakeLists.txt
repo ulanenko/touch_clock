@@ -10,6 +10,7 @@ idf_component_register(
         alarm_tones.c
         ota_update.c
         telemetry_update.c
+        home_assistant.c
         app/app_actions.c
         app/app_controller_core.c
         app/app_settings_storage.c
@@ -19,6 +20,7 @@ idf_component_register(
         domain/alarm_scheduler.c
         domain/brightness_policy.c
         domain/face_catalog.c
+        domain/ha_mqtt.c
         domain/ota_manifest.c
         domain/settings_policy.c
         domain/timezone_rules.c
@@ -52,7 +54,7 @@ idf_component_register(
         ${UI_SOURCES}
     INCLUDE_DIRS .
     REQUIRES esp_wifi
-    PRIV_REQUIRES app_update esp_driver_ppa esp_http_client esp_hw_support esp_mm esp_timer mbedtls nvs_flash)
+    PRIV_REQUIRES app_update esp_driver_ppa esp_http_client esp_hw_support esp_mm esp_timer mbedtls mqtt nvs_flash)
 
 # LVGL fixes not yet upstream (cmake/lvgl_patches.cmake): compile fixed copies of the
 # affected LVGL sources in place of the managed originals.
