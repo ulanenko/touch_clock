@@ -37,6 +37,7 @@
 #define HA_COMMAND_QUEUE_LEN 8
 #define HA_STATE_REFRESH_MS 60000
 #define HA_RECONNECT_MS 10000
+#define HA_RETRY_MS 30000
 
 typedef struct {
     SemaphoreHandle_t lock;
@@ -187,6 +188,7 @@ typedef struct {
     home_assistant_settings_t config; /* as the client was started with */
     uint32_t gen;
     bool started;
+    int64_t retry_ms; /* a client that could not be made is tried again from then */
     ha_mqtt_state_t published;
     bool published_valid;
     int64_t published_ms;
@@ -255,6 +257,7 @@ static void start_client(ha_task_state_t *t)
     config.task.stack_size = tls ? HA_MQTT_TASK_STACK_TLS : HA_MQTT_TASK_STACK_PLAIN;
     config.buffer.size = 1024;
 
+    t->retry_ms = esp_timer_get_time() / 1000 + HA_RETRY_MS;
     client = esp_mqtt_client_init(&config);
     if (client == NULL) {
         ESP_LOGE(TAG, "Client init failed");
@@ -337,10 +340,11 @@ static void ha_task(void *arg)
             stop_client(&t);
             t.config = config;
             t.gen = gen;
+            t.retry_ms = 0;
         }
         memset(&config, 0, sizeof(config)); /* the task keeps one copy of the login, in t */
         /* Started once the network is up; esp-mqtt reconnects by itself after that. */
-        if (!t.started && t.config.enabled && wifi) {
+        if (!t.started && t.config.enabled && wifi && esp_timer_get_time() / 1000 >= t.retry_ms) {
             start_client(&t);
         }
 
